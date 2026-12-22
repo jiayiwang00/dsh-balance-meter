@@ -1,0 +1,27 @@
+{
+  "name": "dsh-balance-meter",
+  "version": "0.1.2",
+  "description": "DeepSeek balance and latest turn cost in the native composer dock",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": ["src", "cordis.patch.yml", "locale", "README.md", "docs"],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-locale"]
+    }
+  },
+  "scripts": { "test": "node --test" }
+}
