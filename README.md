@@ -15,11 +15,11 @@
 
 ## 怎么安装？
 
-1. [下载插件包](https://github.com/jiayiwang00/dsh-balance-meter/raw/refs/heads/main/downloads/dsh-balance-meter-0.1.2.tgz)。
+1. 下载 [插件 0.1.5](./downloads/dsh-balance-meter-0.1.5.tgz)。已安装旧版插件时，先卸载旧版。
 2. 打开 DeepSeek Harness，点击左侧的「插件」→「添加插件」。
 3. 选中下载的插件包，安装并启用即可。
 
-插件已经针对 DeepSeek Harness Desktop `0.2.2-rc.5` 开发。其他版本需要确认兼容性。已有 DeepSeek API Key 或登录账号时，无需重新填写密钥。
+同一个插件包支持 DeepSeek Harness Desktop `0.2.2-rc.5` 和从 `0.3.0-rc.5` 起的 `0.3.x`。先安装插件 `0.1.5`，再升级 DSH，就可以继续用原来的插件。已有 DeepSeek API Key 或登录账号时，无需重新填写密钥。
 
 ## 怎么看这些数字？
 

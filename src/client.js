@@ -170,16 +170,12 @@ window.__ModuleLoader__.load({
       return { data, status, reload: () => setRevision(value => value + 1) }
     }
 
-    function HistoryPanel({ trigger, close, language, zh, currency, reading, loading, refresh, projection, sessionId }) {
+    function HistoryPanel({ trigger, close, language, zh, currency, reading, loading, refresh, projection, local, completedAt }) {
       const panel = useRef(null)
       const [position, setPosition] = useState(null)
       const [scope, setScope] = useState('session')
       const [limit, setLimit] = useState(20)
-      const all = useHistory(scope === 'all', projection?.completed?.endedAt)
-      // Older Client generations can retain a pre-upgrade projection until
-      // they reopen the history stream. The Host provides the same exact
-      // session history while that projection is unavailable.
-      const local = useHistory(scope === 'session' && !Array.isArray(projection?.history), projection?.completed?.endedAt, sessionId)
+      const all = useHistory(scope === 'all', completedAt)
 
       useLayoutEffect(() => {
         const place = () => {
@@ -255,12 +251,16 @@ window.__ModuleLoader__.load({
       const modelSelection = useProjection('modelSelection')
       const running = useSession(snapshot => snapshot.running)
       const source = sourceFor(modelSelection?.next?.provider ?? modelSelection?.lastUsed?.provider)
-      const balance = useBalance(source, sessionId, projection?.completed?.endedAt)
+      // A session opened before the plugin was enabled may lack its client
+      // projection. Share the host history between the dock and the panel.
+      const local = useHistory(Boolean(sessionId) && !Array.isArray(projection?.history) && !running, running, sessionId)
+      const completed = projection?.completed ?? local.data?.records?.[0]
+      const balance = useBalance(source, sessionId, completed?.endedAt)
       const { reading, loading, refresh } = balance
       const wallets = reading?.wallets ?? []
       const wallet = wallets.find(item => item.currency === (zh ? 'CNY' : 'USD')) ?? wallets[0]
       const currency = wallet?.currency ?? (zh ? 'CNY' : 'USD')
-      const turn = projection?.active ?? projection?.completed
+      const turn = projection?.active ?? completed
       const cost = turn?.priced ? `≈${money(turn[currency], currency, true)}` : '—'
       const partial = Boolean(turn?.unpriced)
       const balanceLabel = wallet ? money(wallet.total, currency) : '—'
@@ -293,7 +293,7 @@ window.__ModuleLoader__.load({
       h('span', { className: 'separator', 'aria-hidden': true }, '·'),
       h('span', { className: 'balance' }, h('span', { className: 'label' }, zh ? '余额 ' : 'Balance '), balanceLabel, stale ? '*' : ''),
       running && !turn?.priced ? h('span', { 'aria-hidden': true }, '…') : null),
-      open ? h(HistoryPanel, { trigger, close, language, zh, currency, reading, loading, refresh, projection, sessionId }) : null)
+      open ? h(HistoryPanel, { trigger, close, language, zh, currency, reading, loading, refresh, projection, local, completedAt: completed?.endedAt }) : null)
     }
 
     function apply(ctx) {
@@ -305,7 +305,7 @@ window.__ModuleLoader__.load({
       })
       ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
         name: 'conversation.composer.dock', id: 'balance-meter', order: 2,
-      }, props => h(Meter, { ...props, locale: ctx.locale })))
+      }, props => h(Meter, { ...props, key: props.sessionId, locale: ctx.locale })))
     }
 
     return { name: 'balance-meter-client', inject: ['slots', 'locale'], apply }

@@ -56,7 +56,7 @@ async function readApiBalance(key, fetcher) {
 
 async function readAccountBalance(account) {
   const data = await account.getBalance({
-    version: process.env.DSH_CLIENT_VERSION || '0.2.2-rc.5',
+    version: process.env.DSH_CLIENT_VERSION || process.env.DSH_VERSION || '0.3.0-rc.5',
     locale: 'zh-CN',
     timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
   })
