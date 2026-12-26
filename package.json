@@ -1,7 +1,7 @@
 {
   "name": "dsh-balance-meter",
-  "version": "0.1.5",
-  "description": "DeepSeek balance and latest turn cost in the native composer dock",
+  "version": "0.1.6",
+  "description": "DeepSeek balance, per-turn cost and daily usage charts in the native composer dock",
   "type": "module",
   "main": "./src/index.js",
   "exports": {

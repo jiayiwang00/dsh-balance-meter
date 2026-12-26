@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DeepSeek Balance Meter",
-    "description": "Show the latest turn's model cost and account balance below the composer."
+    "description": "See your balance and latest turn cost below the composer. Click to chart daily costs and token usage over 7 or 30 days."
   }
 }
