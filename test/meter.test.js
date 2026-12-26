@@ -104,6 +104,23 @@ test('balance reads use the official host, deduplicate requests, retain stale re
   assert.equal(changed.wallets, undefined)
 })
 
+test('hosts without account login show no balance after an API key is removed', async () => {
+  let key
+  const ctx = { credentials: { resolve: async () => key }, get: () => undefined }
+  const reader = new BalanceReader(ctx, async () => Response.json({
+    balance_infos: [{ currency: 'CNY', total_balance: '7.50' }],
+  }))
+  assert.equal((await reader.read('auto')).status, 'unconfigured')
+  key = { value: 'test-key' }
+  const reading = await reader.read('auto')
+  assert.equal(reading.source, 'api')
+  assert.equal(reading.wallets[0].total, 7.5)
+  key = undefined
+  const missing = await reader.read('auto')
+  assert.equal(missing.status, 'unconfigured')
+  assert.equal(missing.wallets, undefined)
+})
+
 test('signed-in account balance sums recharge and bonus in each currency', async () => {
   const account = {
     async getState() { return { status: 'credential-stored' } },
@@ -115,4 +132,87 @@ test('signed-in account balance sums recharge and bonus in each currency', async
   const reading = await reader.read('auto')
   assert.equal(reading.source, 'account')
   close(reading.wallets[0].total, 42.56)
+})
+
+test('DSH 0.1.2 replays read-only snapshots, keeping inherited turns only in single-chat history', async () => {
+  const { signal } = new AbortController()
+  const entry = { header: { id: 'fork' }, revision: '1' }
+  let reads = 0
+  const events = [{ type: 'session/title', seq: 0, data: { title: 'Fork' } }]
+  for (const turn of [1, 2]) {
+    const time = turn === 1 ? peak : offPeak
+    events.push({ type: 'turn/start', seq: events.length, time, data: { turn } })
+    events.push({ type: 'assistant/message', seq: events.length, time, data: { turn, step: 0, message: { source: route }, usage } })
+    events.push({ type: 'turn/end', seq: events.length, time, data: { turn } })
+  }
+  const reader = new HistoryReader({
+    sessions: { get: () => undefined, list: () => [] },
+    sessionPersistence: {
+      list: () => assert.fail('legacy list returns headers without revisions'),
+      async listSnapshots(cancel) {
+        assert.equal(cancel, signal)
+        return [entry]
+      },
+      async readFrom(id, offset, cancel) {
+        assert.equal(id, 'fork')
+        assert.equal(offset, 0)
+        assert.equal(cancel, signal)
+        reads++
+        return { meta: entry.header, inheritedEventCount: 4, fromSeq: 0, events }
+      },
+    },
+  })
+  const chat = await reader.readSession('fork', signal)
+  assert.deepEqual(chat.records.map(row => row.turn), [2, 1])
+  close(chat.records[0].CNY, 0.0195)
+  const all = await reader.read(signal)
+  assert.equal(all.skipped, 0)
+  assert.deepEqual(all.records.map(row => [row.title, row.turn]), [['Fork', 2]])
+  assert.deepEqual(await reader.read(signal), all)
+  assert.equal(reads, 2)
+  entry.revision = '2'
+  await reader.read(signal)
+  assert.equal(reads, 3)
+})
+
+test('DSH 0.1.2 cancels pending history reads without caching the result', async () => {
+  const controller = new AbortController()
+  const reader = new HistoryReader({
+    sessions: { list: () => [] },
+    sessionPersistence: {
+      listSnapshots: async () => [{ header: { id: 'test' }, revision: '1' }],
+      async readFrom() {
+        controller.abort()
+        return { events: [], inheritedEventCount: 0 }
+      },
+    },
+  })
+  await assert.rejects(reader.read(controller.signal), { name: 'AbortError' })
+  assert.equal(reader.cache.size, 0)
+})
+
+test('newer hosts close read handles even on failure and never fall back to old storage', async () => {
+  const { signal } = new AbortController()
+  let closed = 0
+  const entry = { header: { id: 'test' }, revision: '2' }
+  const reader = new HistoryReader({
+    sessions: { list: () => [], get: () => undefined },
+    sessionPersistence: {
+      stat: async () => entry,
+      list: async () => [entry],
+      listSnapshots: () => assert.fail('must use the current interface'),
+      readFrom: () => assert.fail('must not retry failed reads through legacy storage'),
+      open: async () => ({
+        async read() { throw new Error('unreadable history') },
+        async close() { closed++ },
+      }),
+    },
+  })
+  await assert.rejects(reader.readSession('test', signal), /unreadable history/)
+  assert.deepEqual(await reader.read(signal), { records: [], skipped: 1 })
+  assert.equal(closed, 2)
+  entry.formatStatus = 'migration-required'
+  await assert.rejects(reader.readSession('test', signal), /unavailable/)
+  assert.deepEqual(await reader.read(signal), { records: [], skipped: 1 })
+  assert.equal(closed, 2)
 })
